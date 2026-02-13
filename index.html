@@ -447,9 +447,15 @@
 
     <div id="heart-container"></div>
 
-    <!-- Hidden Audio Element -->
-    <!-- REPLACE 'music.mp3' WITH YOUR ACTUAL AUDIO FILE NAME -->
-    <audio id="bg-music" loop>
+    <!-- AUDIO SETUP -->
+    <!-- 1. Intro Music: Plays during Lock Screen -->
+    <audio id="intro-music" loop>
+        <source src="intro.mp3" type="audio/mpeg">
+        Your browser does not support the audio element.
+    </audio>
+
+    <!-- 2. Main Music: Plays after opening Envelope -->
+    <audio id="main-music" loop>
         <source src="music.mp3" type="audio/mpeg">
         Your browser does not support the audio element.
     </audio>
@@ -556,6 +562,57 @@
     </div>
 
     <script>
+        // --- AUDIO CONTROLLER LOGIC ---
+        const introAudio = document.getElementById('intro-music');
+        const mainAudio = document.getElementById('main-music');
+        let musicStarted = false;
+
+        // Function to start intro music on first user interaction (type or click)
+        function startIntroMusic() {
+            if (!musicStarted) {
+                introAudio.volume = 0.5;
+                introAudio.play().catch(error => {
+                    console.log("Autoplay prevented waiting for interaction");
+                });
+                musicStarted = true;
+                // Remove listeners so it doesn't trigger again
+                document.body.removeEventListener('click', startIntroMusic);
+                document.body.removeEventListener('keydown', startIntroMusic);
+                document.getElementById('password-input').removeEventListener('input', startIntroMusic);
+            }
+        }
+
+        // Attach listeners to trigger music
+        document.body.addEventListener('click', startIntroMusic);
+        document.body.addEventListener('keydown', startIntroMusic);
+        document.getElementById('password-input').addEventListener('input', startIntroMusic);
+
+        // Function to crossfade audio (fade out one, fade in other)
+        function switchMusic() {
+            // Fade out intro
+            let fadeOutInterval = setInterval(() => {
+                if (introAudio.volume > 0.05) {
+                    introAudio.volume -= 0.05;
+                } else {
+                    clearInterval(fadeOutInterval);
+                    introAudio.pause();
+                    introAudio.currentTime = 0;
+                }
+            }, 100);
+
+            // Play and Fade in main
+            mainAudio.volume = 0;
+            mainAudio.play();
+            let fadeInInterval = setInterval(() => {
+                if (mainAudio.volume < 0.5) {
+                    mainAudio.volume += 0.05;
+                } else {
+                    clearInterval(fadeInInterval);
+                }
+            }, 100);
+        }
+        // --- END AUDIO CONTROLLER ---
+
         function checkPassword() {
             const input = document.getElementById('password-input').value;
             const lock = document.getElementById('lock-screen');
@@ -591,16 +648,9 @@
             const envelope = document.getElementById('main-envelope');
             const overlay = document.getElementById('envelope-overlay');
             const content = document.getElementById('main-content-wrapper');
-            const audio = document.getElementById('bg-music');
 
-            // --- MUSIC LOGIC START ---
-            if (audio) {
-                audio.volume = 0.5; // Set volume to 50% (Normal volume)
-                audio.play().catch(error => {
-                    console.log("Auto-play was prevented by browser policy. Interaction usually fixes this.");
-                });
-            }
-            // --- MUSIC LOGIC END ---
+            // --- TRIGGER MUSIC SWITCH ---
+            switchMusic();
 
             envelope.classList.add('open');
             setTimeout(() => {
